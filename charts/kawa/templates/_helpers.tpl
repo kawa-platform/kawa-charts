@@ -70,13 +70,26 @@ true
 {{- end -}}
 {{- end }}
 
-{{/* The gateway's config.yaml: gateway.config as written, with advertised.host set when it is not. */}}
+{{/*
+The gateway's config.yaml: gateway.config as written, with the Service DNS name set as advertised.host where it is missing.
+With a listeners list, that is the first listener's advertised.host (the internal one); other listeners are passed through.
+Without one, it is the top-level advertised.host (the legacy form).
+*/}}
 {{- define "kawa.gateway.config" -}}
 {{- $cfg := deepCopy (.Values.gateway.config | default dict) }}
+{{- if $cfg.listeners }}
+{{- $first := first $cfg.listeners }}
+{{- $advertised := $first.advertised | default dict }}
+{{- if not $advertised.host }}
+{{- $_ := set $advertised "host" (include "kawa.gateway.advertisedHost" .) }}
+{{- $_ := set $first "advertised" $advertised }}
+{{- end }}
+{{- else }}
 {{- $advertised := $cfg.advertised | default dict }}
 {{- if not $advertised.host }}
 {{- $_ := set $advertised "host" (include "kawa.gateway.advertisedHost" .) }}
 {{- end }}
 {{- $_ := set $cfg "advertised" $advertised }}
+{{- end }}
 {{- toYaml $cfg }}
 {{- end }}
