@@ -14,7 +14,9 @@ gateway:
   # The gateway's config.yaml, exactly as the gateway docs describe it. It is mounted at
   # /etc/kawa/config.yaml. Use ${VAR} or ${VAR:-default} for values from the environment: the chart
   # provides KAWA_ADMIN_PASSWORD and KAWA_SIGNING_KEY (see gateway.secrets), and gateway.extraEnv
-  # adds more. The chart sets one key itself: advertised.host, to the Service's DNS name when unset.
+  # adds more. The chart sets one key itself: advertised.host, to the Service's DNS name when unset. With a
+  # listeners list that is listeners[0].advertised.host (the internal listener); other listeners are passed
+  # through, so give an external listener its own advertised: { host, port }.
   # The Service and container ports follow listeners[0].port and admin.port (defaults 9092 and 8080).
   # To keep the config in a file of its own, put it under gateway.config in a separate values file
   # and pass that with -f.

@@ -15,7 +15,8 @@ through a ConfigMap, so the gateway docs apply as written. Pods restart when it 
   kept across upgrades. Use them in the config as `${KAWA_ADMIN_PASSWORD}` and `${KAWA_SIGNING_KEY}`. Bring your
   own with `gateway.secrets.existingSecret` (keys `admin-password` and `signing-key`). Other secrets go in
   `gateway.extraEnv` and are referenced from the config the same way.
-- **advertised.host**: when the config leaves it out, the gateway advertises its Service's cluster DNS name.
+- **advertised.host**: when the config leaves it out, the gateway advertises its Service's cluster DNS name. With a
+  `listeners` list, this is the first listener's `advertised.host`; the top-level `advertised` is used only without a list.
 - **Ports**: the Service and container ports follow the config, from `listeners[0].port` and `admin.port`
   (defaults 9092 and 8080). Only the first listener is exposed by the Service.
 - **Probes**: with `admin.enabled: true`, the readiness probe calls `GET /health/ready` on the admin port, so a
@@ -51,9 +52,31 @@ browsers open Studio on: `ingress.host` when the ingress is enabled, `http://loc
 
 ## Kafka clients
 
-Clients connect to the gateway Service on the listener port. The gateway advertises `advertised.host:port`
-(default: the Service's cluster DNS name), so for clients outside the cluster set `gateway.service.type`
-(e.g. `LoadBalancer`) and `advertised.host` in the config to the address they use.
+Clients connect to the gateway Service on the listener port. Each listener advertises its own `advertised.host` and
+`advertised.port`; the first listener's host defaults to the Service's cluster DNS name. For clients outside the
+cluster, add a listener with the address they use and expose it through `gateway.service.type` (e.g. `LoadBalancer`):
+
+```yaml
+gateway:
+  config:
+    listeners:
+      - name: internal
+        host: 0.0.0.0
+        port: 9092
+        securityProtocol: SASL_PLAINTEXT
+      - name: external
+        host: 0.0.0.0
+        port: 9093
+        securityProtocol: SASL_PLAINTEXT
+        advertised:
+          host: kafka.example.com
+          port: 9093
+```
+
+The top-level `advertised` in the config still works for a single listener without a `listeners` list.
+
+Note: the Service exposes only the first listener's port, so a listener on another port is not reachable through
+the chart's Service yet. Reach it with your own Service or port-forward.
 
 ## Images
 
