@@ -120,11 +120,19 @@ ask() {
   if [[ $a == y || $a == Y ]]; then RC=1; fi
 }
 
+# check_local <dir> <name>: a checkout on local main with no tracked changes. Needs no network.
+check_local() {
+  local branch
+  branch="$(git -C "$1" branch --show-current)"
+  [[ $branch == main ]] || die "$2 is not on main (on ${branch:-a detached HEAD}); check out main"
+  git -C "$1" diff --quiet HEAD || die "$2 has uncommitted changes"
+}
+
 # check_repo <dir> <github-repo>: a checkout of <github-repo> with no tracked changes, on origin/main.
 check_repo() {
   git -C "$1" rev-parse --git-dir >/dev/null 2>&1 || die "$1 is not a git checkout"
   [[ "$(git -C "$1" remote get-url origin)" == *"$2"* ]] || die "$1: origin is not $2"
-  git -C "$1" diff --quiet HEAD || die "$1 has uncommitted changes"
+  check_local "$1" "$1"
   [[ "$(git -C "$1" rev-parse HEAD)" == "$(git -C "$1" rev-parse origin/main)" ]] \
     || die "$1 is not on origin/main; check out main and pull"
 }
@@ -217,6 +225,13 @@ for c in "${CHART_PINS[@]}"; do
   grep -Eq "^[[:space:]]*tag:[[:space:]]*\"[^\"]*\"[[:space:]]*# kawa-release: $c\$" "${PIN_FILES[@]}" \
     || die "$CHART_DIR has no pin line for $c (expected: tag: \"x.y.z\"  # kawa-release: $c)"
 done
+
+# 🛑 Fail fast, before any fetch: every checkout must be on main with no tracked changes.
+for c in "${COMPONENTS[@]}"; do
+  dir="$(worktree "$c")" || die "no kawa-$c worktree on main under $KAWA_ROOT/kawa-$c.git (set KAWA_ROOT)"
+  check_local "$dir" "kawa-$c"
+done
+check_local "$root" "kawa-charts"
 
 info "🔄 Fetching tags..."
 git fetch -q origin main --tags
