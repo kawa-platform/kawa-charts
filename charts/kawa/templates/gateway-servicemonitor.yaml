@@ -1,0 +1,22 @@
+{{- $monitor := .Values.gateway.metrics.serviceMonitor }}
+{{- /* Skipped without the Prometheus Operator's CRD, so the install does not fail. */}}
+{{- if and .Values.gateway.enabled $monitor.enabled (include "kawa.gateway.metricsEnabled" .) (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+{{- $labels := include "kawa.labels" . | fromYaml }}
+{{- $_ := set $labels "app.kubernetes.io/component" "gateway" }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "kawa.gateway.fullname" . }}
+  labels:
+    {{- toYaml (merge (deepCopy ($monitor.labels | default dict)) $labels) | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "kawa.gateway.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: {{ ternary "metrics" "admin" (eq (include "kawa.gateway.metricsSeparatePort" .) "true") }}
+      path: /metrics
+      {{- with $monitor.interval }}
+      interval: {{ . }}
+      {{- end }}
+{{- end }}

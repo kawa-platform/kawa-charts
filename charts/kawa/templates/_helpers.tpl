@@ -71,7 +71,42 @@ true
 {{- end }}
 
 {{/*
-The gateway's config.yaml: gateway.config as written, with the Service DNS name set as advertised.host where it is missing.
+The effective metrics block: metrics in gateway.config as written, with enabled and port filled from gateway.metrics
+where they are missing. No port is added when metrics are disabled. hasKey, because `default` would replace false.
+*/}}
+{{- define "kawa.gateway.metrics" -}}
+{{- $metrics := deepCopy ((.Values.gateway.config | default dict).metrics | default dict) -}}
+{{- if not (hasKey $metrics "enabled") -}}
+{{- $_ := set $metrics "enabled" .Values.gateway.metrics.enabled -}}
+{{- end -}}
+{{- if and (ne (toString $metrics.enabled) "false") (not (hasKey $metrics "port")) -}}
+{{- $_ := set $metrics "port" .Values.gateway.metrics.port -}}
+{{- end -}}
+{{- toYaml $metrics -}}
+{{- end }}
+
+{{/* "true" unless the effective metrics.enabled is false, else "". */}}
+{{- define "kawa.gateway.metricsEnabled" -}}
+{{- if ne (toString (include "kawa.gateway.metrics" . | fromYaml).enabled) "false" -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/* The port /metrics is served on: the effective metrics.port, or the admin port without one. */}}
+{{- define "kawa.gateway.metricsPort" -}}
+{{- (include "kawa.gateway.metrics" . | fromYaml).port | default (include "kawa.gateway.adminPort" .) -}}
+{{- end }}
+
+{{/* "true" when metrics are enabled on a port other than the admin port, else "". */}}
+{{- define "kawa.gateway.metricsSeparatePort" -}}
+{{- if and (include "kawa.gateway.metricsEnabled" .) (ne (include "kawa.gateway.metricsPort" .) (include "kawa.gateway.adminPort" .)) -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+The gateway's config.yaml: gateway.config as written, with the Service DNS name set as advertised.host where it is missing,
+and the effective metrics block (kawa.gateway.metrics).
 With a listeners list, that is the first listener's advertised.host (the internal one); other listeners are passed through.
 Without one, it is the top-level advertised.host (the legacy form).
 */}}
@@ -91,5 +126,6 @@ Without one, it is the top-level advertised.host (the legacy form).
 {{- end }}
 {{- $_ := set $cfg "advertised" $advertised }}
 {{- end }}
+{{- $_ := set $cfg "metrics" (include "kawa.gateway.metrics" . | fromYaml) }}
 {{- toYaml $cfg }}
 {{- end }}

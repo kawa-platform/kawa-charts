@@ -30,4 +30,10 @@ spec:
       port: {{ include "kawa.gateway.adminPort" . }}
       targetPort: admin
       protocol: TCP
+    {{- if include "kawa.gateway.metricsSeparatePort" . }}
+    - name: metrics
+      port: {{ include "kawa.gateway.metricsPort" . }}
+      targetPort: metrics
+      protocol: TCP
+    {{- end }}
 {{- end }}

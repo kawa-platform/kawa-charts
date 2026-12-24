@@ -1,5 +1,11 @@
 {{- if .Values.gateway.enabled }}
 {{- $gw := .Values.gateway }}
+{{- $podAnnotations := deepCopy ($gw.podAnnotations | default dict) }}
+{{- if and $gw.metrics.podAnnotations (include "kawa.gateway.metricsEnabled" .) }}
+{{- /* Keys set in gateway.podAnnotations win. */}}
+{{- $scrape := dict "prometheus.io/scrape" "true" "prometheus.io/port" (include "kawa.gateway.metricsPort" .) "prometheus.io/path" "/metrics" }}
+{{- $podAnnotations = merge $podAnnotations $scrape }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -21,7 +27,7 @@ spec:
         {{- end }}
       annotations:
         checksum/config: {{ include "kawa.gateway.config" . | sha256sum }}
-        {{- with $gw.podAnnotations }}
+        {{- with $podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
@@ -48,6 +54,11 @@ spec:
             - name: admin
               containerPort: {{ include "kawa.gateway.adminPort" . }}
               protocol: TCP
+            {{- if include "kawa.gateway.metricsSeparatePort" . }}
+            - name: metrics
+              containerPort: {{ include "kawa.gateway.metricsPort" . }}
+              protocol: TCP
+            {{- end }}
           env:
             - name: KAWA_LOG_LEVEL
               value: {{ $gw.logLevel | quote }}

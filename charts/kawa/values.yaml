@@ -14,13 +14,33 @@ gateway:
   # The gateway's config.yaml, exactly as the gateway docs describe it. It is mounted at
   # /etc/kawa/config.yaml. Use ${VAR} or ${VAR:-default} for values from the environment: the chart
   # provides KAWA_ADMIN_PASSWORD and KAWA_SIGNING_KEY (see gateway.secrets), and gateway.extraEnv
-  # adds more. The chart sets one key itself: advertised.host, to the Service's DNS name when unset. With a
-  # listeners list that is listeners[0].advertised.host (the internal listener); other listeners are passed
-  # through, so give an external listener its own advertised: { host, port }.
-  # The Service and container ports follow listeners[0].port and admin.port (defaults 9092 and 8080).
+  # adds more. The chart fills these keys only where they are unset: advertised.host, with the Service's DNS name,
+  # and metrics.enabled and metrics.port, from gateway.metrics. With a listeners list, advertised.host is
+  # listeners[0].advertised.host (the internal listener); other listeners are passed through, so give an
+  # external listener its own advertised: { host, port }.
+  # The Service and container ports follow listeners[0].port, admin.port (defaults 9092 and 8080) and
+  # metrics.port.
   # To keep the config in a file of its own, put it under gateway.config in a separate values file
   # and pass that with -f.
   config: { }
+
+  # Prometheus metrics, served on /metrics without auth. metrics.enabled and metrics.port in gateway.config
+  # win over enabled and port here.
+  metrics:
+    enabled: true
+    # With a port other than admin.port, /metrics is served only there (the Service's `metrics` port) and the
+    # admin port answers it with 404, so neither gateway.adminIngress nor Studio's /api/ proxy reaches it.
+    # Set it to admin.port to serve /metrics on the admin port instead.
+    port: 9404
+    # Adds the prometheus.io/scrape, port and path annotations to the gateway pods.
+    podAnnotations: false
+    # For the Prometheus Operator. Rendered only when the cluster has the ServiceMonitor CRD.
+    serviceMonitor:
+      enabled: false
+      # e.g. 30s; empty uses Prometheus' own scrape interval
+      interval: ""
+      # Extra labels, e.g. the one your Prometheus selects ServiceMonitors by
+      labels: { }
 
   # Secrets injected as KAWA_ADMIN_PASSWORD and KAWA_SIGNING_KEY. Empty values are generated on
   # first install and kept across upgrades. An existing Secret needs the keys admin-password and
