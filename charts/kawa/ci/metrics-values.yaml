@@ -1,0 +1,34 @@
+# ci/default-values.yaml with pod annotations and the ServiceMonitor on. The ServiceMonitor renders only with
+# --api-versions monitoring.coreos.com/v1/ServiceMonitor.
+gateway:
+  metrics:
+    podAnnotations: true
+    serviceMonitor:
+      enabled: true
+      interval: 30s
+      labels:
+        release: prometheus
+  config:
+    listeners:
+      - host: 0.0.0.0
+        port: 9092
+    clusters:
+      default:
+        bootstrapServers:
+          - kafka.kafka.svc.cluster.local:9092
+    admin:
+      enabled: true
+      port: 8080
+      auth:
+        type: oauth
+        bootstrapUser:
+          username: admin@kawa
+          password: ${KAWA_ADMIN_PASSWORD}
+        settings:
+          loginUrl: https://kawa.example.com/admin/login
+          redirectUris:
+            - https://kawa.example.com/admin/auth/callback
+          signingKey: ${KAWA_SIGNING_KEY}
+      cors:
+        allowedOrigins:
+          - https://kawa.example.com
